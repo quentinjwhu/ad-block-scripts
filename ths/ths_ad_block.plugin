@@ -1,19 +1,87 @@
 #!name=Tonghuashun Ad Blocker
-#!desc=Remove the ths ads
+#!desc=同花顺去广告：开屏/信息流/横幅/激励视频 + 统计上报拦截，交易登录接口不受影响
+#!author=quentinjwhu
 #!icon=https://cdn.jsdelivr.net/gh/quentinjwhu/ad-block-scripts@main/ths/icon.png
-
-[General]
-name = Tonghuashun Ad Blocker
-desc = Unified JS script to block splash ads, in-feed ads, and analytics tracking for Tonghuashun App
-author = User
-version = 1.1.0
-
-[MITM]
-hostname = *.10jqka.com.cn, *.hexin.cn
-
+#!homepage=https://github.com/quentinjwhu/ad-block-scripts
+#!date=2025-01-01
+#!version=2.0.0
+ 
+# ============================================================
+# 说明：
+# 1. 仓库脚本文件名请统一为小写 ths_ad_block.js（GitHub 区分大小写）
+# 2. 调试期把下方 argument=logs=1，稳定后改 logs=0
+# 3. jsDelivr 有缓存，更新脚本后需刷新插件或用 @commit 哈希固定版本
+# ============================================================
+ 
+[Rule]
+# ---------- 同花顺自有广告域 ----------
+DOMAIN,adm.10jqka.com.cn,REJECT
+DOMAIN,ad.10jqka.com.cn,REJECT
+DOMAIN,ads.10jqka.com.cn,REJECT
+DOMAIN,adapi.10jqka.com.cn,REJECT
+DOMAIN,dsp.10jqka.com.cn,REJECT
+DOMAIN,union.10jqka.com.cn,REJECT
+DOMAIN,tongji.10jqka.com.cn,REJECT
+DOMAIN-SUFFIX,ads.hexin.cn,REJECT
+DOMAIN-SUFFIX,adm.hexin.cn,REJECT
+ 
+# ---------- 第三方广告 SDK（开屏/激励视频主力）----------
+DOMAIN-SUFFIX,pangolin-sdk-toutiao.com,REJECT
+DOMAIN-SUFFIX,pangolin-sdk-toutiao1.com,REJECT
+DOMAIN-SUFFIX,pangolin-sdk-toutiao-b.com,REJECT
+DOMAIN-SUFFIX,pglstatp-toutiao.com,REJECT
+DOMAIN-SUFFIX,ad.toutiao.com,REJECT
+DOMAIN-SUFFIX,gdt.qq.com,REJECT
+DOMAIN-SUFFIX,gdtimg.com,REJECT
+DOMAIN-SUFFIX,ugdtimg.com,REJECT
+DOMAIN-SUFFIX,e.qq.com,REJECT
+DOMAIN-SUFFIX,mobads.baidu.com,REJECT
+DOMAIN-SUFFIX,mobads-logs.baidu.com,REJECT
+DOMAIN-SUFFIX,eclick.baidu.com,REJECT
+DOMAIN-SUFFIX,cpro.baidu.com,REJECT
+DOMAIN-SUFFIX,open.e.kuaishou.com,REJECT
+DOMAIN-SUFFIX,ad.e.kuaishou.com,REJECT
+DOMAIN-SUFFIX,sigmob.cn,REJECT
+DOMAIN-SUFFIX,sigmob.com,REJECT
+DOMAIN-SUFFIX,mintegral.com,REJECT
+DOMAIN-SUFFIX,rayjump.com,REJECT
+DOMAIN-SUFFIX,applovin.com,REJECT
+DOMAIN-SUFFIX,unityads.unity3d.com,REJECT
+DOMAIN-SUFFIX,vungle.com,REJECT
+DOMAIN-SUFFIX,inmobi.com,REJECT
+DOMAIN-SUFFIX,adview.cn,REJECT
+DOMAIN-SUFFIX,adsmogo.com,REJECT
+DOMAIN-SUFFIX,youmi.net,REJECT
+ 
+# ---------- 统计 / 归因 ----------
+DOMAIN-SUFFIX,umeng.com,REJECT
+DOMAIN-SUFFIX,umengcloud.com,REJECT
+DOMAIN-SUFFIX,mmstat.com,REJECT
+DOMAIN-SUFFIX,growingio.com,REJECT
+DOMAIN-SUFFIX,talkingdata.com,REJECT
+DOMAIN,ynuf.aliapp.org,REJECT
+ 
+# ---------- 交易/登录/行情 强制直连，防上游规则误杀 ----------
+DOMAIN-SUFFIX,trade.10jqka.com.cn,DIRECT
+DOMAIN-SUFFIX,login.10jqka.com.cn,DIRECT
+DOMAIN-SUFFIX,passport.10jqka.com.cn,DIRECT
+DOMAIN-SUFFIX,mobilehexin.10jqka.com.cn,DIRECT
+DOMAIN-SUFFIX,hexin.cn,DIRECT
+ 
+[URL Rewrite]
+# ---------- 明确广告接口路径（限定同花顺域名，避免全局误伤）----------
+^https?:\/\/[\w\-\.]*(10jqka\.com\.cn|hexin\.cn|myhexin\.com)\/.*(getads?|adlist|adconfig|adinfo|adstrategy|kaiping|splashad|bannerad|feedad|rewardad|tuiguang) - reject
+^https?:\/\/[\w\-\.]*(10jqka\.com\.cn|hexin\.cn)\/+(ad|ads|advert|promotion)\/ - reject
+ 
+# ---------- 统计上报：替代原 ths_stat_block.js ----------
+# 排除 kaiping（开屏走脚本处理），其余统计路径直接 reject
+^https?:\/\/(stat|tongji)\.10jqka\.com\.cn\/(?!.*kaiping) - reject
+ 
 [Script]
-# Unified ad interception - dispatched by single script based on URL
-http-response ^https?:\/\/(adm|stat|ad|ads|dsp|adapi)\.10jqka\.com\.cn\/.* script-path=https://raw.githubusercontent.com/quentinjwhu/ad-block-scripts/main/ths/ths_ad_block.js, requires-body=true, tag=Tonghuashun-Ad-Block
-
-# Analytics tracking - rejected at request stage
-http-request ^https?:\/\/stat\.10jqka\.com\.cn\/(?!.*kaiping).* script-path=https://raw.githubusercontent.com/quentinjwhu/ad-block-scripts/main/ths/ths_stat_block.js, tag=Tonghuashun-Stat-Block
+# ---------- 统一广告清洗（http-response + requires-body=true）----------
+# 覆盖整个同花顺域，敏感接口由 JS 内 SAFE_URL 白名单放行
+http-response ^https?:\/\/[\w\-\.]*(10jqka\.com\.cn|hexin\.cn|myhexin\.com)\/ script-path=https://cdn.jsdelivr.net/gh/quentinjwhu/ad-block-scripts@main/ths/ths_ad_block.js, requires-body=true, timeout=10, tag=THS-Ad-Block, argument=logs=1
+ 
+[MITM]
+# ★ 必须 %APPEND%，否则会覆盖全局 MITM 列表
+hostname = %APPEND% *.10jqka.com.cn, *.hexin.cn, *.myhexin.com
